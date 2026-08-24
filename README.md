@@ -1,22 +1,22 @@
-# Roblox Building Material System
+# Roblox Building & Placement System
 
-A focused Roblox/Luau building system extracted from a larger restaurant game project.
+This is a focused Luau building system pulled out of a larger Roblox restaurant game I am working on.
 
-The system allows players to equip a material, preview placement, rotate pieces, snap them to other materials, place slanted pieces on top of upright pieces, prevent invalid overlap, place only inside an owned plot, and pick placed planks back up.
+The sample shows the core placement logic without all of the other game systems around it. Players can preview a building piece, rotate it, snap it to other pieces, place it inside their plot, and pick it back up.
 
 ## Features
-- Client-side placement preview
-- Plot-local grid snapping
-- Face-to-face plank snapping
-- Horizontal and vertical placement modes
+
+- client-side placement preview
+- grid and face-to-face snapping
+- horizontal and vertical placement modes
 - 30° yaw and pitch rotation
-- Slanted-plank top snapping
-- Slanted contact inset to avoid visible gaps
-- Overlap prevention
-- Held-item visualization
-- Client/server placement validation
-- Ownership-aware pickup
-- Inventory RemoteFunction integration
+- slanted-piece snapping on top of upright pieces
+- overlap checks
+- plot boundary checks
+- held-item preview
+- server-side placement validation
+- ownership-aware pickup
+- inventory RemoteFunction integration points
 
 ## Controls
 
@@ -27,6 +27,14 @@ The system allows players to equip a material, preview placement, rotate pieces,
 | V | Rotate pitch by 30° |
 | F | Toggle horizontal / vertical mode |
 | Double Right Click | Pick up a placed plank |
+
+## How It Is Split Up
+
+The client handles input and placement previews so building feels responsive.
+
+The server is still responsible for the final placement. It checks things such as whether the player owns the item, owns the plot, is placing inside the plot, and is close enough to the requested position.
+
+That keeps the client from directly creating the final world object.
 
 ## Project Structure
 
@@ -43,32 +51,9 @@ src/
     └── SnapGeometry.luau
 ```
 
-## Architecture
+## Roblox Studio Setup
 
-The client is responsible for input, visual previews, and calculating a proposed placement transform.
-
-The server remains authoritative. It verifies that the player owns the selected item, owns the plot, is placing within the plot bounds, and is close enough to the requested placement before creating the final object.
-
-This separation keeps placement responsive while preventing the client from directly creating authoritative world objects.
-
-## Slanted Placement
-
-A normal center-based face snap works for horizontal and vertical pieces, but it can create visible gaps when a plank is rotated.
-
-The slanted-top logic uses the rotated plank geometry to estimate the lower contact edge and aligns it with the top of an upright target.
-
-Two tuning values are intentionally retained:
-
-```lua
-SLANTED_TOP_CATCH_FRACTION = 0.65
-SLANTED_CONTACT_INSET = 0.045
-```
-
-The first controls how much of the upper region of an upright target can trigger the slanted-top snap. The second slightly moves the slanted piece into the contact point to remove small visual gaps caused by mesh bounds.
-
-## Roblox Setup
-
-The sample expects:
+This is not a standalone Roblox place file. The scripts are meant to be copied into a Roblox Studio project using the structure below.
 
 ```text
 ReplicatedStorage
@@ -93,21 +78,53 @@ ServerScriptService
 └── PlacementService
 ```
 
-`Material_WoodenPlank` should be a Model or BasePart.
+`Material_WoodenPlank` can be a Model or BasePart.
 
-Each player plot is expected to be a Model under:
+Player plots are expected under:
 
 ```text
 Workspace.PlayerPlots
 ```
 
-with:
+Each plot needs:
 
-- `OwnerUserId` attribute
-- `PlotOrigin` BasePart
+- an `OwnerUserId` attribute
+- a `PlotOrigin` BasePart
 
-The server file contains clearly marked integration points for an existing inventory implementation.
+### Inventory Integration
 
-## Notes
+The full restaurant game's inventory system is not included in this repo.
 
-This repository is a focused version of a larger Roblox building system. Material-specific branches for window frames, brick walls, stone walls, and cross-material special cases were removed so the core placement architecture is easier to review.
+`PlacementService.luau` contains three adapter functions that need to be connected to the inventory system of the Roblox project using this code:
+
+- `selectedInventoryItemId`
+- `consumeWoodenPlank`
+- `returnWoodenPlank`
+
+More detail is in [`INTEGRATION_NOTES.md`](INTEGRATION_NOTES.md).
+
+## Slanted Placement
+
+Normal center-to-center snapping works for flat or upright pieces, but rotated pieces can leave visible gaps.
+
+The slanted placement logic estimates the lower contact edge of the rotated plank and lines it up with the top of the target piece.
+
+Two values are used to tune that behavior:
+
+```lua
+SLANTED_TOP_CATCH_FRACTION = 0.65
+SLANTED_CONTACT_INSET = 0.045
+```
+
+`SLANTED_TOP_CATCH_FRACTION` controls how much of the top area can trigger the special snap. `SLANTED_CONTACT_INSET` moves the piece slightly into the contact point so small mesh gaps are less noticeable.
+
+## Why This Repo Is Separate
+
+The full game has more materials, inventory logic, doors, persistence, and other systems. I kept this repository smaller so the building code is easier to review on its own.
+
+Material-specific branches for things like window frames, brick walls, and other special cases were left out of this sample.
+
+## Language
+
+- Luau
+- Roblox Studio
